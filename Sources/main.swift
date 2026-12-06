@@ -7,11 +7,19 @@ import ServiceManagement
 enum ScreenshotLocation {
     static let domain = "com.apple.screencapture" as CFString
 
+    /// macOS 26+ 는 `location-screenshot` 를 우선 사용하고, 이전 버전은 `location` 만 사용
+    static let readKeys = ["location-screenshot", "location"]
+    /// 저장 위치 변경 시 함께 갱신할 키 (`location-last` 는 ⌘⇧5 도구 막대의 "마지막 위치")
+    static let writeKeys = ["location", "location-screenshot", "location-last"]
+
     /// defaults 에 설정된 경로(없으면 nil)
     static func configuredPath() -> String? {
-        guard let raw = CFPreferencesCopyAppValue("location" as CFString, domain) as? String,
-              !raw.isEmpty else { return nil }
-        return (raw as NSString).expandingTildeInPath
+        for key in readKeys {
+            if let raw = CFPreferencesCopyAppValue(key as CFString, domain) as? String, !raw.isEmpty {
+                return (raw as NSString).expandingTildeInPath
+            }
+        }
+        return nil
     }
 
     static var desktop: URL {
@@ -35,7 +43,9 @@ enum ScreenshotLocation {
 
     /// 저장 위치 변경 (nil 이면 기본값=데스크탑으로 초기화)
     static func set(_ url: URL?) {
-        CFPreferencesSetAppValue("location" as CFString, url?.path as CFString?, domain)
+        for key in writeKeys {
+            CFPreferencesSetAppValue(key as CFString, url?.path as CFString?, domain)
+        }
         CFPreferencesAppSynchronize(domain)
         // 스크린샷 서비스가 새 설정을 읽도록 재시작
         for name in ["SystemUIServer", "screencaptureui"] {
