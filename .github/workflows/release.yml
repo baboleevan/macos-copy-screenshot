@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '버전 (예: 1.0.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전 결정
+        id: v
+        run: |
+          if [[ -n "${{ github.event.inputs.version }}" ]]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME}"
+          fi
+          V="${V#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: 빌드 및 패키징
+        run: ./release.sh "${{ steps.v.outputs.version }}"
+
+      - name: GitHub Release 업로드
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          TAG="v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/CopyScreenshot-$V.dmg build/CopyScreenshot-$V.zip --clobber
+          else
+            gh release create "$TAG" build/CopyScreenshot-$V.dmg build/CopyScreenshot-$V.zip \
+              --title "Copy Screenshot $V" --generate-notes
+          fi
