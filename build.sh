@@ -18,7 +18,16 @@ echo "빌드 완료: $APP"
 
 if [[ "${1:-}" == "install" ]]; then
   mkdir -p ~/Applications
-  pkill -x CopyScreenshot 2>/dev/null || true
+  # 실행 중인 앱을 종료하고 완전히 꺼질 때까지 기다림 (5초 넘으면 강제 종료)
+  if pgrep -x CopyScreenshot >/dev/null; then
+    pkill -x CopyScreenshot || true
+    for _ in {1..50}; do
+      pgrep -x CopyScreenshot >/dev/null || break
+      sleep 0.1
+    done
+    pkill -9 -x CopyScreenshot 2>/dev/null || true
+    echo "기존 앱 종료"
+  fi
   rm -rf ~/Applications/CopyScreenshot.app
   cp -R "$APP" ~/Applications/
   open ~/Applications/CopyScreenshot.app
